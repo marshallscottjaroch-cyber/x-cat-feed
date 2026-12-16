@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:,">
+<title>Cat Pictures</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #111; }
+  main { max-width: 720px; margin: 0 auto; }
+  img { display: block; width: 100%; height: auto; margin: 0 0 6px 0; background: #1c1c1c; pointer-events: none; -webkit-user-drag: none; user-select: none; -webkit-touch-callout: none; }
+  #top { position: fixed; right: 14px; bottom: 18px; width: 48px; height: 48px; border-radius: 50%; border: none;
+         background: rgba(255,255,255,0.18); color: #fff; font-size: 24px; line-height: 48px; text-align: center;
+         cursor: pointer; opacity: 0; transition: opacity .2s; pointer-events: none; padding: 0; }
+  #top.show { opacity: 1; pointer-events: auto; }
+</style>
+</head>
+<body>
+<main id="feed"></main>
+<button id="top" aria-label="Back to top">&#8593;</button>
+<script>
+  fetch("images.json").then(r => r.json()).then(list => {
+    const feed = document.getElementById("feed");
+    list.forEach((it, i) => {
+      const img = document.createElement("img");
+      img.src = it.file;
+      img.width = it.width; img.height = it.height;
+      img.alt = "";
+      img.decoding = "async";
+      if (i >= 3) img.loading = "lazy";
+      img.draggable = false;
+      feed.appendChild(img);
+    });
+  });
+  document.addEventListener("contextmenu", e => { if (e.target.tagName === "IMG") e.preventDefault(); });
+  const btn = document.getElementById("top");
+  window.addEventListener("scroll", () => btn.classList.toggle("show", window.scrollY > 600), { passive: true });
+  btn.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
+</script>
+</body>
+</html>
