@@ -9,12 +9,41 @@
 <title>Cat Pictures</title>
 <style>
   html, body { margin: 0; padding: 0; background: #111; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body.draw-mode { overscroll-behavior: contain; }
   main { max-width: 720px; margin: 0 auto; }
-  img { display: block; width: 100%; height: auto; margin: 0 0 6px 0; background: #1c1c1c; pointer-events: none; -webkit-user-drag: none; user-select: none; -webkit-touch-callout: none; }
-  #top { position: fixed; right: 14px; bottom: 18px; width: 48px; height: 48px; border-radius: 50%; border: none;
+  .photo-wrap { position: relative; margin: 0 0 6px 0; background: #1c1c1c; }
+  .photo-wrap img { display: block; width: 100%; height: auto; pointer-events: none; -webkit-user-drag: none; user-select: none; -webkit-touch-callout: none; }
+  .draw-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; display: block; }
+  body.draw-mode .draw-layer { pointer-events: auto; touch-action: none; cursor: crosshair; }
+
+  #top { position: fixed; right: 14px; bottom: max(18px, env(safe-area-inset-bottom)); width: 48px; height: 48px; border-radius: 50%; border: none;
          background: rgba(255,255,255,0.18); color: #fff; font-size: 24px; line-height: 48px; text-align: center;
-         cursor: pointer; opacity: 0; transition: opacity .2s; pointer-events: none; padding: 0; }
+         cursor: pointer; opacity: 0; transition: opacity .2s; pointer-events: none; padding: 0; z-index: 20; }
   #top.show { opacity: 1; pointer-events: auto; }
+  body.draw-mode #top { opacity: 0; pointer-events: none; }
+
+  #draw-toggle { position: fixed; left: 14px; bottom: max(18px, env(safe-area-inset-bottom)); width: 54px; height: 54px; border-radius: 50%; border: none;
+                 background: rgba(255,255,255,0.22); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+                 color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; z-index: 20;
+                 box-shadow: 0 4px 14px rgba(0,0,0,0.45); transition: transform .15s, opacity .2s; }
+  #draw-toggle:active { transform: scale(0.92); }
+  body.draw-mode #draw-toggle { opacity: 0; pointer-events: none; }
+
+  #draw-bar { position: fixed; left: 0; right: 0; bottom: 0; background: rgba(20,20,20,0.92); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+              padding: 12px 12px max(14px, env(safe-area-inset-bottom)); display: none; flex-direction: column; gap: 10px; z-index: 30;
+              border-top: 1px solid rgba(255,255,255,0.1); }
+  body.draw-mode #draw-bar { display: flex; }
+  .palette { display: flex; justify-content: space-between; align-items: center; max-width: 420px; width: 100%; margin: 0 auto; gap: 6px; }
+  .swatch { width: 36px; height: 36px; border-radius: 50%; border: 3px solid transparent; padding: 0; cursor: pointer; box-sizing: border-box;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.4); transition: transform .12s, border-color .12s; }
+  .swatch.active { border-color: #fff; transform: scale(1.16); }
+  .swatch[data-color="#ffffff"].active { border-color: #007aff; }
+  .draw-actions { display: flex; justify-content: center; align-items: center; gap: 12px; max-width: 420px; width: 100%; margin: 0 auto; }
+  .draw-btn { height: 42px; min-width: 56px; border-radius: 21px; border: none; background: rgba(255,255,255,0.16); color: #fff;
+              display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0 18px; font-size: 20px; }
+  .draw-btn:active { transform: scale(0.94); }
+  #draw-done { background: #34c759; color: #fff; flex: 1; max-width: 160px; font-weight: 700; }
+
   #pin-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.78); display: none; align-items: center; justify-content: center; padding: 20px; z-index: 100; }
   #pin-backdrop.open { display: flex; }
   #pin-card { max-width: 360px; width: 100%; background: #1c1c1c; color: #f2f2f2; border-radius: 16px; padding: 20px; box-sizing: border-box; box-shadow: 0 12px 32px rgba(0,0,0,0.6); }
@@ -36,6 +65,24 @@
 <body>
 <main id="feed"></main>
 <button id="top" aria-label="Back to top">&#8593;</button>
+<button id="draw-toggle" aria-label="Draw on photos">
+  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M12 20h9"/>
+    <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+  </svg>
+</button>
+<div id="draw-bar" role="toolbar" aria-label="Drawing tools">
+  <div class="palette" id="palette"></div>
+  <div class="draw-actions">
+    <button class="draw-btn" id="draw-undo" type="button" aria-label="Undo">&#8617;</button>
+    <button class="draw-btn" id="draw-clear" type="button" aria-label="Clear photo">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/>
+      </svg>
+    </button>
+    <button class="draw-btn" id="draw-done" type="button" aria-label="Done drawing">&#10003;</button>
+  </div>
+</div>
 <div id="pin-backdrop" role="dialog" aria-modal="true" aria-labelledby="pin-title">
   <div id="pin-card">
     <h2 id="pin-title">Pin this app</h2>
@@ -49,9 +96,171 @@
   </div>
 </div>
 <script>
+  const COLORS = ["#ff3b30", "#ff9500", "#ffcc00", "#34c759", "#007aff", "#af52de", "#ff2d85", "#ffffff"];
+  let currentColor = COLORS[0];
+  const BRUSH_RATIO = 0.022;
+  const strokeMap = new WeakMap();
+  const undoStack = [];
+  let lastCanvas = null;
+
+  const palette = document.getElementById("palette");
+  COLORS.forEach((c, idx) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "swatch" + (idx === 0 ? " active" : "");
+    b.style.background = c;
+    b.dataset.color = c;
+    b.setAttribute("aria-label", "Color " + (idx + 1));
+    b.addEventListener("click", () => {
+      currentColor = c;
+      palette.querySelectorAll(".swatch").forEach(s => s.classList.toggle("active", s === b));
+    });
+    palette.appendChild(b);
+  });
+
+  function ensureCanvasSize(canvas) {
+    const rect = canvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(1, Math.round(rect.width * dpr));
+    const h = Math.max(1, Math.round(rect.height * dpr));
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+      redrawCanvas(canvas);
+    }
+  }
+
+  function redrawCanvas(canvas) {
+    const ctx = canvas.getContext("2d");
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const strokes = strokeMap.get(canvas);
+    if (!strokes || !strokes.length) return;
+    const w = canvas.width, h = canvas.height;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    for (const s of strokes) {
+      const lw = Math.max(4, s.width * w);
+      ctx.strokeStyle = s.color;
+      ctx.fillStyle = s.color;
+      ctx.lineWidth = lw;
+      if (s.points.length === 1) {
+        ctx.beginPath();
+        ctx.arc(s.points[0][0] * w, s.points[0][1] * h, lw / 2, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(s.points[0][0] * w, s.points[0][1] * h);
+        for (let i = 1; i < s.points.length; i++) {
+          ctx.lineTo(s.points[i][0] * w, s.points[i][1] * h);
+        }
+        ctx.stroke();
+      }
+    }
+  }
+
+  function attachDrawing(canvas) {
+    let activeStroke = null;
+    let activePointerId = null;
+
+    function normPoint(e) {
+      const rect = canvas.getBoundingClientRect();
+      return [
+        Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)),
+        Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height))
+      ];
+    }
+
+    canvas.addEventListener("pointerdown", e => {
+      if (!document.body.classList.contains("draw-mode")) return;
+      if (activePointerId !== null) return;
+      e.preventDefault();
+      activePointerId = e.pointerId;
+      canvas.setPointerCapture(e.pointerId);
+      ensureCanvasSize(canvas);
+      const pt = normPoint(e);
+      activeStroke = { color: currentColor, width: BRUSH_RATIO, points: [pt] };
+      let strokes = strokeMap.get(canvas);
+      if (!strokes) { strokes = []; strokeMap.set(canvas, strokes); }
+      strokes.push(activeStroke);
+      undoStack.push(canvas);
+      lastCanvas = canvas;
+      redrawCanvas(canvas);
+    });
+
+    canvas.addEventListener("pointermove", e => {
+      if (e.pointerId !== activePointerId || !activeStroke) return;
+      e.preventDefault();
+      const pt = normPoint(e);
+      const prev = activeStroke.points[activeStroke.points.length - 1];
+      const dx = pt[0] - prev[0], dy = pt[1] - prev[1];
+      if (dx * dx + dy * dy < 0.000004) return;
+      activeStroke.points.push(pt);
+      const ctx = canvas.getContext("2d");
+      const w = canvas.width, h = canvas.height;
+      ctx.strokeStyle = activeStroke.color;
+      ctx.lineWidth = Math.max(4, activeStroke.width * w);
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      ctx.moveTo(prev[0] * w, prev[1] * h);
+      ctx.lineTo(pt[0] * w, pt[1] * h);
+      ctx.stroke();
+    });
+
+    function endStroke(e) {
+      if (e.pointerId !== activePointerId) return;
+      activePointerId = null;
+      activeStroke = null;
+    }
+    canvas.addEventListener("pointerup", endStroke);
+    canvas.addEventListener("pointercancel", endStroke);
+  }
+
+  document.getElementById("draw-toggle").addEventListener("click", () => {
+    document.body.classList.add("draw-mode");
+  });
+  document.getElementById("draw-done").addEventListener("click", () => {
+    document.body.classList.remove("draw-mode");
+  });
+  document.getElementById("draw-undo").addEventListener("click", () => {
+    while (undoStack.length) {
+      const c = undoStack.pop();
+      const strokes = strokeMap.get(c);
+      if (strokes && strokes.length) {
+        strokes.pop();
+        ensureCanvasSize(c);
+        redrawCanvas(c);
+        return;
+      }
+    }
+  });
+  document.getElementById("draw-clear").addEventListener("click", () => {
+    const target = (lastCanvas && strokeMap.get(lastCanvas)?.length) ? lastCanvas : null;
+    if (target) {
+      strokeMap.set(target, []);
+      redrawCanvas(target);
+      return;
+    }
+    document.querySelectorAll(".draw-layer").forEach(c => {
+      const r = c.getBoundingClientRect();
+      if (r.bottom > 0 && r.top < window.innerHeight && strokeMap.get(c)?.length) {
+        strokeMap.set(c, []);
+        redrawCanvas(c);
+      }
+    });
+  });
+
+  window.addEventListener("resize", () => {
+    document.querySelectorAll(".draw-layer").forEach(c => {
+      if (strokeMap.get(c)?.length) ensureCanvasSize(c);
+    });
+  });
+
   fetch("images.json").then(r => r.json()).then(list => {
     const feed = document.getElementById("feed");
     list.forEach((it, i) => {
+      const wrap = document.createElement("div");
+      wrap.className = "photo-wrap";
       const img = document.createElement("img");
       img.src = it.file;
       img.width = it.width; img.height = it.height;
@@ -59,10 +268,15 @@
       img.decoding = "async";
       if (i >= 3) img.loading = "lazy";
       img.draggable = false;
-      feed.appendChild(img);
+      const canvas = document.createElement("canvas");
+      canvas.className = "draw-layer";
+      attachDrawing(canvas);
+      wrap.appendChild(img);
+      wrap.appendChild(canvas);
+      feed.appendChild(wrap);
     });
   });
-  document.addEventListener("contextmenu", e => { if (e.target.tagName === "IMG") e.preventDefault(); });
+  document.addEventListener("contextmenu", e => { if (e.target.tagName === "IMG" || e.target.tagName === "CANVAS") e.preventDefault(); });
   const btn = document.getElementById("top");
   window.addEventListener("scroll", () => btn.classList.toggle("show", window.scrollY > 600), { passive: true });
   btn.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
